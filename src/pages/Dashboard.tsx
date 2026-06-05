@@ -66,6 +66,7 @@ export default function Dashboard() {
   const [flowRate, setFlowRate] = useState(1280);
   const [rainfall, setRainfall] = useState(25);
   const [powerOutput, setPowerOutput] = useState(135);
+  const [alarms, setAlarms] = useState<AlarmItem[]>(mockAlarms);
 
   const waterSpark = [141.2, 141.8, 142.3, 142.1, 142.8, 143.0, 143.2, 143.5];
   const flowSpark = [1100, 1150, 1200, 1180, 1240, 1260, 1280, 1280];
@@ -73,8 +74,27 @@ export default function Dashboard() {
   const powerSpark = [120, 125, 128, 130, 132, 133, 135, 135];
 
   useEffect(() => {
-    const unconfirmedCount = mockAlarms.filter((a) => !a.confirmed).length;
-    setAlarmCount(unconfirmedCount);
+    fetch('/api/monitoring/alarms')
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.success && d?.data && d.data.length > 0) {
+          const mapped = d.data.map((a: any) => ({
+            id: a.id,
+            level: a.level,
+            message: a.message,
+            time: new Date(a.createdAt).toLocaleTimeString('zh-CN', { hour12: false }),
+            source: a.stationName || '系统',
+            confirmed: a.status === 'confirmed' || a.status === 'resolved',
+          }));
+          setAlarms(mapped);
+          setAlarmCount(mapped.filter((a: AlarmItem) => !a.confirmed).length);
+        } else {
+          setAlarmCount(mockAlarms.filter((a) => !a.confirmed).length);
+        }
+      })
+      .catch(() => {
+        setAlarmCount(mockAlarms.filter((a) => !a.confirmed).length);
+      });
 
     const timer = setTimeout(() => setLoading(false), 800);
 
@@ -192,7 +212,7 @@ export default function Dashboard() {
             </span>
             <span className="text-[10px] text-lightblue/30">鼠标拖拽旋转 · 点击设备查看详情</span>
           </div>
-          <div className="h-[calc(100%-36px)]">
+          <div className="h-[calc(100%-36px)] min-h-[400px]">
             <Suspense
               fallback={
                 <div className="h-full flex items-center justify-center text-lightblue/30 text-sm">
@@ -220,12 +240,12 @@ export default function Dashboard() {
               </button>
             </div>
             <div className="flex gap-2 mb-3">
-              <AlarmBadge level="red" count={mockAlarms.filter((a) => a.level === 'red' && !a.confirmed).length} />
-              <AlarmBadge level="orange" count={mockAlarms.filter((a) => a.level === 'orange' && !a.confirmed).length} />
-              <AlarmBadge level="yellow" count={mockAlarms.filter((a) => a.level === 'yellow').length} />
+              <AlarmBadge level="red" count={alarms.filter((a) => a.level === 'red' && !a.confirmed).length} />
+              <AlarmBadge level="orange" count={alarms.filter((a) => a.level === 'orange' && !a.confirmed).length} />
+              <AlarmBadge level="yellow" count={alarms.filter((a) => a.level === 'yellow').length} />
             </div>
             <div className="space-y-2 max-h-[calc(100vh-320px)] overflow-y-auto">
-              {mockAlarms.map((alarm) => (
+              {alarms.map((alarm) => (
                 <div
                   key={alarm.id}
                   className={`p-2 rounded border transition-colors ${

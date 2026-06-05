@@ -41,8 +41,23 @@ export default function AlarmCenter() {
   const [actionText, setActionText] = useState('');
 
   useEffect(() => {
-    fetch('/api/alarms')
+    fetch('/api/monitoring/alarms')
       .then((r) => r.json())
+      .then((d) => {
+        if (d?.success && d?.data) {
+          const mapped = d.data.map((a: any) => ({
+            id: a.id,
+            level: a.level,
+            message: a.message,
+            time: new Date(a.createdAt).toLocaleTimeString('zh-CN', { hour12: false }),
+            source: a.stationName || '未知来源',
+            confirmed: a.status === 'confirmed' || a.status === 'resolved',
+            handled: a.status === 'resolved',
+            action: a.emergencyAction ? `应急联动: ${a.emergencyAction === 'auto_gate_lift' ? '自动提升闸门' : a.emergencyAction}` : undefined,
+          }));
+          if (mapped.length > 0) setAlarms(mapped);
+        }
+      })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
@@ -51,13 +66,13 @@ export default function AlarmCenter() {
 
   const handleConfirm = (id: string) => {
     setAlarms((prev) => prev.map((a) => a.id === id ? { ...a, confirmed: true } : a));
-    fetch(`/api/alarms/${id}/confirm`, { method: 'POST' }).catch(() => {});
+    fetch(`/api/monitoring/alarms/${id}/confirm`, { method: 'PUT' }).catch(() => {});
   };
 
   const handleAction = () => {
     if (actionDialog && actionText) {
       setAlarms((prev) => prev.map((a) => a.id === actionDialog ? { ...a, handled: true, action: actionText } : a));
-      fetch(`/api/alarms/${actionDialog}/handle`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: actionText }) }).catch(() => {});
+      fetch(`/api/monitoring/alarms/${actionDialog}/resolve`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: actionText }) }).catch(() => {});
       setActionDialog(null);
       setActionText('');
     }

@@ -47,6 +47,37 @@ export default function TaskCenter() {
   useEffect(() => {
     fetch('/api/tasks')
       .then((r) => r.json())
+      .then((d) => {
+        if (d?.success && d?.data) {
+          const roleMap: Record<string, UserRole> = {
+            duty_officer: 'operator',
+            power_operator: 'operator',
+            lock_operator: 'operator',
+            hydrologist: 'dispatcher',
+          };
+          const statusMap: Record<string, TaskStatus> = {
+            pending: 'pending',
+            confirmed: 'confirmed',
+            completed: 'completed',
+            adjustment_requested: 'adjustment',
+            adjustment_approved: 'adjustment',
+            adjustment_rejected: 'pending',
+          };
+          const mapped = d.data.map((t: any) => ({
+            id: t.id,
+            title: t.content,
+            description: t.content,
+            status: statusMap[t.status] || 'pending',
+            priority: t.role === 'duty_officer' ? 'high' : 'medium',
+            assignee: '值班人员',
+            role: roleMap[t.role] || 'operator',
+            createdAt: new Date(t.createdAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }),
+            deadline: new Date(new Date(t.createdAt).getTime() + 3600000).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }),
+            details: `方案编号: ${t.schemeId}`,
+          }));
+          if (mapped.length > 0) setTasks(mapped);
+        }
+      })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
@@ -59,18 +90,18 @@ export default function TaskCenter() {
 
   const handleConfirm = (id: string) => {
     setTasks((prev) => prev.map((t) => t.id === id ? { ...t, status: 'confirmed' as TaskStatus } : t));
-    fetch(`/api/tasks/${id}/confirm`, { method: 'POST' }).catch(() => {});
+    fetch(`/api/tasks/${id}/confirm`, { method: 'PUT' }).catch(() => {});
   };
 
   const handleComplete = (id: string) => {
     setTasks((prev) => prev.map((t) => t.id === id ? { ...t, status: 'completed' as TaskStatus } : t));
-    fetch(`/api/tasks/${id}/complete`, { method: 'POST' }).catch(() => {});
+    fetch(`/api/tasks/${id}/complete`, { method: 'PUT' }).catch(() => {});
   };
 
   const handleAdjust = () => {
     if (adjustDialog && adjustReason) {
       setTasks((prev) => prev.map((t) => t.id === adjustDialog ? { ...t, status: 'adjustment' as TaskStatus } : t));
-      fetch(`/api/tasks/${adjustDialog}/adjust`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: adjustReason }) }).catch(() => {});
+      fetch(`/api/tasks/${adjustDialog}/request-adjustment`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: adjustReason }) }).catch(() => {});
       setAdjustDialog(null);
       setAdjustReason('');
     }

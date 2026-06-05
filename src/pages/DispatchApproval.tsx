@@ -67,8 +67,42 @@ export default function DispatchApproval() {
   const [comment, setComment] = useState('');
 
   useEffect(() => {
-    fetch('/api/dispatch/schemes/approval')
+    fetch('/api/dispatch/schemes')
       .then((r) => r.json())
+      .then((d) => {
+        if (d?.success && d?.data) {
+          const mapped = d.data.map((s: any) => {
+            const statusMap: Record<string, SchemeStatus> = {
+              pending_approval: 'pending',
+              approved: 'approved',
+              rejected: 'rejected',
+            };
+            return {
+              id: s.id,
+              name: `方案 ${s.id.slice(0, 4)}`,
+              status: statusMap[s.status] || 'pending',
+              createdAt: new Date(s.createdAt).toLocaleString('zh-CN'),
+              creator: '调度员',
+              scores: {
+                floodSafety: s.results?.scores?.floodSafety || 80,
+                powerBenefit: s.results?.scores?.powerBenefit || 80,
+                waterSupply: s.results?.scores?.supplyGuarantee || 80,
+                ecologicalFlow: s.results?.scores?.ecoCompliance || 80,
+              },
+              totalFlow: s.results?.gateOpenings?.reduce((sum: number, g: any) => sum + g.opening * 200, 0) || 0,
+              totalPower: s.results?.generatorOutputs?.reduce((sum: number, g: any) => sum + g.output, 0) || 0,
+              estimatedLevel: 170,
+              timeline: [
+                { action: '创建方案', time: new Date(s.createdAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }), user: '调度员' },
+                ...(s.status === 'approved' ? [{ action: '审批通过', time: '当前时间', user: '总工程师' }] : []),
+                ...(s.status === 'rejected' ? [{ action: '审批驳回', time: '当前时间', user: '总工程师' }] : []),
+              ],
+              comment: s.approvalComments?.[s.approvalComments.length - 1]?.comment,
+            };
+          });
+          if (mapped.length > 0) setSchemes(mapped);
+        }
+      })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
@@ -89,7 +123,8 @@ export default function DispatchApproval() {
           : s
       )
     );
-    fetch(`/api/dispatch/schemes/${id}/approval`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, comment }) }).catch(() => {});
+    const endpoint = action === 'approved' ? 'approve' : 'reject';
+    fetch(`/api/dispatch/schemes/${id}/${endpoint}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ comment }) }).catch(() => {});
     setSelectedId(null);
     setComment('');
   };

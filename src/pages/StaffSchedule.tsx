@@ -153,10 +153,10 @@ export default function StaffSchedule() {
                 <button
                   key={staff.id}
                   onClick={() => {
-                    fetch('/api/schedule/swap', {
+                    fetch('/api/schedule/shift-swaps', {
                       method: 'POST',
                       headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ from: swapDialog.from, toStaffId: staff.id }),
+                      body: JSON.stringify({ requesterId: swapDialog.from.staffId, targetId: staff.id, date: new Date().toISOString().slice(0,10), shift: swapDialog.from.shift, reason: '个人原因' }),
                     }).catch(() => {});
                     setSwapDialog(null);
                   }}

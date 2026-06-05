@@ -26,10 +26,61 @@ export default function MonitoringDashboard() {
   const [loading, setLoading] = useState(true);
   const [fullScreen, setFullScreen] = useState(false);
   const [activeStation, setActiveStation] = useState('上游水文站');
+  const [metrics, setMetrics] = useState<MetricData[]>(mockMetrics);
 
   useEffect(() => {
-    fetch('/api/monitoring')
+    fetch('/api/monitoring/latest')
       .then((r) => r.json())
+      .then((d) => {
+        if (d?.success && d?.data) {
+          const stations = d.data;
+          const upstream = stations.find((s: any) => s.stationType === 'hydrological' && s.upstreamDownstream === 'upstream');
+          const downstream = stations.find((s: any) => s.stationType === 'hydrological' && s.upstreamDownstream === 'downstream');
+          const rainfall = stations.filter((s: any) => s.stationType === 'rainfall');
+          
+          if (upstream || downstream) {
+            const newMetrics: MetricData[] = [
+              { 
+                name: '上游水位', 
+                value: upstream?.simulated?.waterLevel || upstream?.latest?.waterLevel || 168, 
+                min: 140, max: 180, unit: 'm', 
+                thresholds: { low: 150, high: upstream?.thresholds?.warning || 170, danger: upstream?.thresholds?.emergency || 175 } 
+              },
+              { 
+                name: '下游水位', 
+                value: downstream?.simulated?.waterLevel || downstream?.latest?.waterLevel || 52, 
+                min: 30, max: 60, unit: 'm', 
+                thresholds: { low: 35, high: downstream?.thresholds?.warning || 52, danger: downstream?.thresholds?.emergency || 54 } 
+              },
+              { 
+                name: '入库流量', 
+                value: upstream?.simulated?.flowRate || upstream?.latest?.flowRate || 20000, 
+                min: 0, max: 40000, unit: 'm³/s', 
+                thresholds: { low: 3000, high: 25000, danger: 35000 } 
+              },
+              { 
+                name: '出库流量', 
+                value: downstream?.simulated?.flowRate || downstream?.latest?.flowRate || 18000, 
+                min: 0, max: 40000, unit: 'm³/s', 
+                thresholds: { low: 2000, high: 25000, danger: 35000 } 
+              },
+              { 
+                name: '总发电功率', 
+                value: upstream?.simulated?.generatorOutput || upstream?.latest?.generatorOutput || 2500, 
+                min: 0, max: 4200, unit: 'MW', 
+                thresholds: { low: 500, high: 3500, danger: 4000 } 
+              },
+              { 
+                name: '累计降雨量', 
+                value: rainfall.reduce((sum: number, r: any) => sum + (r?.simulated?.rainfall || r?.latest?.rainfall || 0), 0), 
+                min: 0, max: 200, unit: 'mm', 
+                thresholds: { low: 10, high: 80, danger: 150 } 
+              },
+            ];
+            setMetrics(newMetrics);
+          }
+        }
+      })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
@@ -41,7 +92,7 @@ export default function MonitoringDashboard() {
     return '#00E676';
   };
 
-  const gaugeOptions = mockMetrics.map((m) => ({
+  const gaugeOptions = metrics.map((m) => ({
     backgroundColor: 'transparent',
     series: [{
       type: 'gauge',

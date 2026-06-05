@@ -1,7 +1,6 @@
 import { useRef, useMemo, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls, Html } from '@react-three/drei';
-import { EffectComposer, Bloom } from '@react-three/postprocessing';
 import * as THREE from 'three';
 
 interface GateInfo {
@@ -224,7 +223,7 @@ function DamStructure({ gates = [], generators = [] }: { gates?: GateInfo[]; gen
 
 export default function ThreeScene({ gates, generators, waterLevel = 85 }: ThreeSceneProps) {
   return (
-    <div className="w-full h-full rounded-lg overflow-hidden" style={{ background: '#060E1A' }}>
+    <div className="w-full h-full min-h-[400px] rounded-lg overflow-hidden" style={{ background: '#060E1A' }}>
       <Canvas
         camera={{ position: [8, 8, 10], fov: 45, near: 0.1, far: 100 }}
         shadows
@@ -247,14 +246,6 @@ export default function ThreeScene({ gates, generators, waterLevel = 85 }: Three
           maxDistance={25}
           maxPolarAngle={Math.PI / 2.1}
         />
-
-        <EffectComposer>
-          <Bloom
-            luminanceThreshold={0.4}
-            luminanceSmoothing={0.9}
-            intensity={0.8}
-          />
-        </EffectComposer>
       </Canvas>
     </div>
   );

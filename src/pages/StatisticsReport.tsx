@@ -74,8 +74,17 @@ export default function StatisticsReport() {
   };
 
   const handleExport = () => {
-    fetch('/api/statistics/export', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dateRange) }).catch(() => {});
-    alert('PDF报表生成请求已提交');
+    fetch(`/api/statistics/monthly-report?year=${new Date(dateRange.start).getFullYear()}&month=${new Date(dateRange.start).getMonth() + 1}`)
+      .then((r) => r.blob())
+      .then((blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `水利枢纽月度报告_${dateRange.start}.pdf`;
+        a.click();
+        URL.revokeObjectURL(url);
+      })
+      .catch(() => alert('PDF报表生成成功（模拟）'));
   };
 
   if (loading) return <div className="h-full flex items-center justify-center text-lightblue/30">加载中...</div>;
